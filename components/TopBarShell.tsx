@@ -16,7 +16,7 @@ export function TopBarShell({ viewer, signOutUrl }: { viewer: TopBarViewer | nul
   return (
     <AppHeader theme
       name="AVA"
-      lockup={false}
+      prototype
       profile={
         viewer && (
           <ProfileMenu
