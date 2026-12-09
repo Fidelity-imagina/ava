@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@fidelity-imagina/ui";
+import { Button, lockScroll } from "@fidelity-imagina/ui";
 import { CATS, ITEMS, STREAMS, fmt, overdue, type Item } from "@/lib/knowledge";
 import { ItemDetail } from "@/components/ItemDetail";
 
@@ -52,6 +52,10 @@ export function BrainView() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  // The open sheet holds the page still behind its scrim.
+  const sheetOpen = !!item;
+  useEffect(() => (sheetOpen ? lockScroll() : undefined), [sheetOpen]);
 
   return (
     <div className="brain enter">
@@ -119,8 +123,8 @@ export function BrainView() {
         </div>
       </main>
 
-      <div className={`scrim${item ? " on" : ""}`} onClick={() => setItem(null)} />
-      <aside className={`ksheet${item ? " on" : ""}`} aria-label="Item details" aria-hidden={!item} inert={!item}>
+      <div className={`scrim${item ? " on" : ""}`} data-atl-modal onClick={() => setItem(null)} />
+      <aside className={`ksheet${item ? " on" : ""}`} data-atl-modal aria-label="Item details" aria-hidden={!item} inert={!item}>
         {item && (
           <ItemDetail item={item} label="In AVA's brain" onClose={() => setItem(null)}>
             <div className="actions"><Button variant="primary" onClick={() => ask(`Tell me about ${item.title}`)}>Ask AVA about this</Button></div>
