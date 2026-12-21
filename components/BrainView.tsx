@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, lockScroll } from "@fidelity-imagina/ui";
+import { Button, ScreenTitle, lockScroll } from "@fidelity-imagina/ui";
 import { CATS, ITEMS, STREAMS, fmt, overdue, type Item } from "@/lib/knowledge";
 import { ItemDetail } from "@/components/ItemDetail";
 
@@ -62,8 +62,8 @@ export function BrainView() {
       <main id="main" className="kpage">
         <div className="kin">
           <button className="link rise" style={i(0)} onClick={() => router.push("/")}>&larr; Back to AVA</button>
-          <div style={{ marginTop: 32 }}><span className="label rise" style={{ ...i(1), display: "block" }}>AVA&apos;s brain</span></div>
-          <h1 className="hero-title rise" style={{ ...i(2), maxWidth: "14ch", marginTop: 16 }}>What I know.</h1>
+          <ScreenTitle>{"AVA's brain"}</ScreenTitle>
+          <h2 className="hero-title rise" style={{ ...i(2), maxWidth: "14ch", marginTop: 32 }}>What I know.</h2>
           <p className="lede rise" style={i(3)}>Everything here is approved and traced to its source. People add what they know, it gets sorted into categories, and I passed a test on it before I used a word of it. Open anything to see more.</p>
           <div className="kstats rise" style={i(4)}>
             <div className="kstat"><b><CountUp to={ITEMS.length} /></b><span>things I know</span></div>

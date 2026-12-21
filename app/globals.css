@@ -1,111 +1,69 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: 'Sohne';
-  src: url('/fonts/Sohne-Buch.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+/* The fonts the kit asks for by name (--atl-sans, --atl-wide): Leicht 300 and Buch 400 in one family, so a weight picks
+   the right cut. */
+@font-face { font-family: "Söhne"; src: url("/fonts/Sohne-Leicht.otf") format("opentype"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "Söhne"; src: url("/fonts/Sohne-Buch.otf") format("opentype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Söhne Breit"; src: url("/fonts/SohneBreit-Buch.woff2") format("woff2"); font-weight: 400; font-stretch: 100% 125%; font-style: normal; font-display: swap; }
 
-@font-face {
-  font-family: 'SohneLeicht';
-  src: url('/fonts/Sohne-Leicht.otf') format('opentype');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SohneBreit';
-  src: url('/fonts/SohneBreit-Buch.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
+/* ATLAS 3.8, dark only. The app's older names point at the kit's tokens, so a kit release moves both. */
 :root {
-  color-scheme: dark;
-
-  /* Point the shared UI kit at the Söhne files this app already loads. */
-  --atl-sans: 'Sohne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --atl-wide: 'SohneBreit', 'Archivo', sans-serif;
-
-  /* The app's older variable names, mapped onto the kit's tokens so every screen follows the kit. */
-  --bg-base: var(--atl-black);
-  --bg-surface: var(--atl-surface);
-  --bg-raised: rgb(232 227 222 / 0.06);
-  --bg-border: var(--atl-rule);
-  --text-primary: var(--atl-fg);
-  --text-secondary: var(--atl-fg-2);
-  --text-tertiary: var(--atl-fg-3);
-  --accent: var(--atl-fg);
-  --accent-subtle: rgb(232 227 222 / 0.08);
+  --bg-base: var(--atl-space);
+  --bg-surface: var(--atl-panel);
+  --bg-raised: var(--atl-slot);
+  --bg-border: var(--atl-line-2);
+  --text-primary: var(--atl-t1);
+  --text-secondary: var(--atl-t2);
+  --text-tertiary: var(--atl-t3);
+  --accent: var(--atl-t1);
+  --accent-subtle: var(--atl-slot);
   --status-active: var(--atl-sage);
   --status-pending: var(--atl-yellow);
   --status-error: var(--atl-yellow);
 }
 
-* { box-sizing: border-box; }
+/* The kit's atl-base (on <html>) sets the ground: background, type, scrollbars and focus. */
+body { font-size: 14px; }
 
-html { background-color: var(--atl-black); height: 100%; }
-
-body {
-  height: 100%;
-  margin: 0;
-  background-color: var(--atl-black);
-  color: var(--atl-fg);
-  font-family: var(--atl-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-::selection { background: var(--atl-fg); color: var(--atl-black); }
+::selection { background: var(--atl-t1); color: var(--atl-space); }
 
 a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 1px solid var(--atl-fg); outline-offset: 2px; }
 
-.skip-link { position: absolute; left: 16px; top: -48px; z-index: 10; padding: 8px 12px; background: var(--atl-surface); border: 1px solid var(--atl-rule); border-radius: var(--atl-radius); }
+.skip-link { position: absolute; left: 16px; top: -48px; z-index: 10; padding: 8px 12px; background: var(--atl-panel); border: 1px solid var(--atl-line-2); border-radius: var(--atl-radius); }
 .skip-link:focus { top: 8px; }
 
-/* Button text is Söhne Breit in caps. The published kit (up to 0.5.0) lets `.atl-btn { font-family: inherit }` override
-   that; drop this once an app is on a kit release with the fix. */
-.atl-btn { font-family: var(--atl-wide); }
-/* Icon-only buttons carry no text. Links styled as buttons need the same face, size and tracking. */
 a.atl-btn { text-decoration: none; }
 
-/* ---------- Frame ---------- */
+/* ---------- Frame: the kit header, which carries the screen's name, then the page, which scrolls ---------- */
 .app-frame { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.app-frame > .atl-header { flex: none; }
 .app-content { flex: 1; min-height: 0; overflow-y: auto; }
 .page { max-width: 960px; margin: 0 auto; padding: 40px 24px 96px; }
 .page--narrow { max-width: 720px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; }
-.page-title { margin: 0; font-family: var(--atl-wide); font-weight: 400; font-size: 24px; line-height: 1.2; }
-.page-lede { margin: 8px 0 0; color: var(--atl-fg-2); max-width: 60ch; }
+.page-lede { margin: 8px 0 0; color: var(--atl-t2); max-width: 60ch; }
 .page-actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.back { display: inline-flex; margin-bottom: 20px; color: var(--atl-fg-3); font-size: 13px; transition: color 150ms var(--ease); }
-.back:hover { color: var(--atl-fg); }
-.section-label { margin: 40px 0 16px; font-family: var(--atl-wide); font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--atl-fg-3); }
-.mono { font-family: var(--atl-mono); font-size: 12px; color: var(--atl-fg-3); }
-.panel { border: 1px solid var(--atl-rule); border-radius: var(--atl-radius); background: var(--atl-surface); padding: 24px; }
-.panel--empty { color: var(--atl-fg-3); text-align: center; padding: 40px 24px; }
+.back { display: inline-flex; margin-bottom: 20px; color: var(--atl-t3); font-size: 13px; transition: color 150ms var(--ease); }
+.back:hover { color: var(--atl-t1); }
+.section-label { margin: 40px 0 16px; font-weight: var(--atl-w-func); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--atl-t3); }
+.mono { font-family: var(--atl-mono); font-size: 12px; color: var(--atl-t3); }
+.panel { border: 1px solid var(--atl-line-2); border-radius: var(--atl-radius); background: var(--atl-panel); padding: 24px; }
+.panel--empty { color: var(--atl-t3); text-align: center; padding: 40px 24px; }
 /* Callout: the kit's toast pattern, inline (see components/Callout.tsx). */
-.callout { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 16px 19px; background: var(--atl-black); color: var(--atl-fg); border: 1px solid var(--atl-rule); border-radius: var(--atl-radius); }
-.callout::before { content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 3px; background: var(--atl-fg-3); }
+.callout { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 16px 19px; background: var(--atl-space); color: var(--atl-t1); border: 1px solid var(--atl-line-2); border-radius: var(--atl-radius); }
+.callout::before { content: ""; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 3px; background: var(--atl-t3); }
 .callout--success::before { background: var(--atl-sage); }
 .callout--warning::before { background: var(--atl-yellow); }
-.callout-label { font-family: var(--atl-wide); font-stretch: 125%; font-weight: 500; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--atl-fg-2); }
+.callout-label { font-weight: var(--atl-w-func); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--atl-t2); }
 .callout-msg { margin: 0; font-size: 14px; line-height: 1.5; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
 
 /* ---------- Top bar ---------- */
-.topbar-badge { padding: 2px 8px; border: 1px solid var(--atl-rule); border-radius: var(--atl-radius); font-size: 11px; color: var(--atl-fg-2); }
+.topbar-badge { padding: 2px 8px; border: 1px solid var(--atl-line-2); border-radius: var(--atl-radius); font-size: 11px; color: var(--atl-t2); }
 .spacer { flex: 1; }
-.avatar { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--bg-raised); border: 1px solid var(--atl-rule); color: var(--atl-fg-2); font-family: var(--atl-sans); font-size: 12px; }
+.avatar { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--bg-raised); border: 1px solid var(--atl-line-2); color: var(--atl-t2); font-family: var(--atl-sans); font-size: 12px; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar--lg { width: 44px; height: 44px; font-size: 14px; }
 @media (max-width: 640px) { .topbar { gap: 12px; padding: 8px 16px; } .page { padding: 24px 16px 80px; } }
@@ -113,30 +71,30 @@ a.atl-btn { text-decoration: none; }
 /* ---------- AVA ----------
    Ported from the approved mockup (ava-mockup/index.html) onto the kit's tokens. */
 :root {
-  --fg: var(--atl-fg);
+  --fg: var(--atl-t1);
   --fg-hover: var(--atl-white-hover);
-  --fg-2: var(--atl-fg-2);
-  /* Approved in the mockup: lifted from the kit's 0.4 so small metadata clears AA (4.5:1). */
-  --fg-3: rgb(232 227 222 / 0.55);
-  --rule: var(--atl-rule);
-  --wash: rgb(232 227 222 / 0.05);
+  --fg-2: var(--atl-t2);
+  /* The kit's t3 clears AA (4.5:1) on Space for small metadata. */
+  --fg-3: var(--atl-t3);
+  --rule: var(--atl-line-2);
+  --wash: rgb(var(--atl-paper-rgb) / 0.05);
   --flag: var(--atl-yellow);
   --radius: var(--atl-radius);
   --wide: var(--atl-wide);
-  --light: 'SohneLeicht', var(--atl-sans);
+  --light: var(--atl-sans);
   --ease: cubic-bezier(.2, .7, .2, 1);
   --gutter: 16px;
-  --header: 64px;
+  --header: 52px;
 }
 @media (min-width: 720px) { :root { --gutter: 40px; } }
 [hidden] { display: none !important; }
 
-.label { font-family: var(--wide); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--fg-2); }
+.label { font-weight: var(--atl-w-func); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-2); }
 .meta { font-family: var(--light); font-size: 12px; color: var(--fg-3); }
 .flag { color: var(--flag); }
 .hero-title { margin: 0; font-family: var(--wide); font-weight: 400; font-size: clamp(30px, 5vw, 56px); line-height: 1.06; letter-spacing: -.015em; max-width: 12ch; }
 .lede { margin: 20px 0 0; max-width: 46ch; color: var(--fg-2); font-size: 16px; }
-.link { padding: 0; background: none; border: 0; cursor: pointer; text-align: left; font-family: var(--wide); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--fg-3); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; transition: color 150ms var(--ease), text-decoration-color 150ms var(--ease); }
+.link { padding: 0; background: none; border: 0; cursor: pointer; text-align: left; font-family: var(--atl-sans); font-weight: var(--atl-w-func); font-size: 12.5px; color: var(--fg-3); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; transition: color 150ms var(--ease), text-decoration-color 150ms var(--ease); }
 .link:hover { color: var(--fg); text-decoration-color: var(--fg); }
 .link:disabled { cursor: default; text-decoration: none; }
 .notes { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
@@ -147,7 +105,7 @@ a.atl-btn { text-decoration: none; }
 @keyframes viewin { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 /* AVA's own mark: a round "A", distinct from a person's initials by its filled ground */
-.ava { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fg); color: var(--atl-black); font-family: var(--wide); font-size: 10px; line-height: 1; margin-right: 10px; vertical-align: middle; }
+.ava { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fg); color: var(--atl-space); font-family: var(--wide); font-size: 10px; line-height: 1; margin-right: 10px; vertical-align: middle; }
 .ava--lg { width: 56px; height: 56px; font-size: 22px; margin: 0 0 24px; }
 
 /* layout: chats rail and the conversation */
@@ -187,10 +145,10 @@ a.atl-btn { text-decoration: none; }
 @keyframes w { to { opacity: 1; } }
 .cite {
   display: inline-block; vertical-align: 2px; margin: 0 2px; min-width: 22px; height: 20px; padding: 0 5px; text-align: center; cursor: pointer; background: none;
-  font-family: var(--wide); font-size: 11px; line-height: 18px; border: 1px solid var(--fg-3); border-radius: var(--radius); color: var(--fg-2);
+  font-weight: var(--atl-w-func); font-size: 11px; line-height: 18px; border: 1px solid var(--fg-3); border-radius: var(--radius); color: var(--fg-2);
   transition: border-color 150ms var(--ease), background 150ms var(--ease), color 150ms var(--ease);
 }
-.cite:hover, .cite.on { background: var(--fg); border-color: var(--fg); color: var(--atl-black); }
+.cite:hover, .cite.on { background: var(--fg); border-color: var(--fg); color: var(--atl-space); }
 .checking { display: flex; align-items: center; gap: 14px; }
 .thinking { animation: think 1.4s ease-in-out infinite; }
 @keyframes think { 50% { opacity: .35; } }
@@ -201,13 +159,13 @@ a.atl-btn { text-decoration: none; }
 .sources > .label { display: block; padding: 12px 0 4px; font-size: 11px; }
 .src { width: 100%; display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: baseline; padding: 12px 0; background: none; border: 0; border-top: 1px solid var(--rule); color: inherit; text-align: left; cursor: pointer; font: inherit; transition: background 150ms var(--ease), padding 220ms var(--ease); }
 .src:hover, .src.on { background: var(--wash); padding-left: 8px; }
-.src__n { font-family: var(--wide); font-size: 11px; color: var(--fg-3); }
+.src__n { font-weight: var(--atl-w-func); font-size: 11px; color: var(--fg-3); }
 .src__t { font-family: var(--wide); font-size: 13px; line-height: 1.35; }
 .src__m { display: block; margin-top: 2px; }
 .src__arrow { font-family: var(--wide); color: var(--fg-3); }
 
 /* composer */
-.composer { flex: none; padding: 16px var(--gutter) 20px; border-top: 1px solid var(--rule); background: var(--atl-black); }
+.composer { flex: none; padding: 16px var(--gutter) 20px; border-top: 1px solid var(--rule); background: var(--atl-space); }
 .box { display: flex; gap: 12px; align-items: flex-end; border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 8px 8px 16px; transition: border-color 150ms var(--ease); max-width: 760px; }
 @media (min-width: 900px) { .box { margin-right: auto; } }
 .box:hover { border-color: var(--fg-3); }
@@ -217,7 +175,7 @@ a.atl-btn { text-decoration: none; }
 .composer .meta { margin: 10px 0 0; max-width: 760px; }
 
 /* source panel (chat) and item sheet (brain): the same detail, two homes */
-.src-panel, .ksheet { background: var(--atl-black); border-left: 1px solid var(--rule); overflow-y: auto; padding: 28px; transform: translateX(100%); }
+.src-panel, .ksheet { background: var(--atl-space); border-left: 1px solid var(--rule); overflow-y: auto; padding: 28px; transform: translateX(100%); }
 .src-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 100%); transition: transform 300ms var(--ease); z-index: 4; }
 .src-panel.on { transform: none; }
 .detail__top { display: flex; justify-content: space-between; align-items: center; }
@@ -225,7 +183,7 @@ a.atl-btn { text-decoration: none; }
 :is(.src-panel, .ksheet) p { margin: 14px 0 0; color: var(--fg-2); }
 :is(.src-panel, .ksheet) dl { margin: 28px 0 0; border-top: 1px solid var(--rule); }
 :is(.src-panel, .ksheet) dl > div { padding: 12px 0; border-bottom: 1px solid var(--rule); }
-dt { font-family: var(--wide); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--fg-3); }
+dt { font-weight: var(--atl-w-func); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
 dd { margin: 4px 0 0; font-size: 14px; }
 .ok { display: inline-flex; align-items: center; gap: 8px; }
 .mk { width: 8px; height: 8px; background: var(--fg); border: 1px solid var(--fg); flex: none; }
@@ -244,7 +202,7 @@ dd { margin: 4px 0 0; font-size: 14px; }
 .kstats { margin-top: 48px; display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--rule); }
 @media (min-width: 720px) { .kstats { grid-template-columns: repeat(4, 1fr); } }
 .kstat { padding: 20px 16px 20px 0; border-bottom: 1px solid var(--rule); }
-.kstat b { display: block; font-family: var(--wide); font-weight: 400; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kstat b { display: block; font-weight: var(--atl-w-read); font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .kstat span { font-family: var(--light); font-size: 12px; color: var(--fg-3); }
 .kstat--flag b { color: var(--flag); }
 
@@ -257,16 +215,16 @@ dd { margin: 4px 0 0; font-size: 14px; }
 .kbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kbar__row .label { margin-right: 8px; }
 .kbar__row .link { margin-left: auto; }
-.chip { height: 32px; padding: 0 12px; background: none; cursor: pointer; border: 1px solid var(--rule); border-radius: var(--radius); font: inherit; font-size: 13px; color: var(--fg-2); transition: border-color 150ms var(--ease), background 150ms var(--ease), color 150ms var(--ease); }
+.chip { height: 32px; padding: 0 12px; background: none; cursor: pointer; border: 1px solid var(--rule); border-radius: var(--radius); font: inherit; font-weight: var(--atl-w-func); font-size: 13px; color: var(--fg-2); transition: border-color 150ms var(--ease), background 150ms var(--ease), color 150ms var(--ease); }
 .chip:hover { border-color: var(--fg-3); color: var(--fg); }
-.chip[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--atl-black); }
+.chip[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--atl-space); }
 
 .klist { margin-top: 32px; border-top: 1px solid var(--rule); }
 .kcat { border-bottom: 1px solid var(--rule); }
 .kcat__head { width: 100%; display: grid; grid-template-columns: 40px 1fr auto 24px; gap: 4px 16px; align-items: baseline; padding: 28px 0; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; transition: background 150ms var(--ease), padding 260ms var(--ease); }
 .kcat__head:hover { background: var(--wash); padding-left: 12px; padding-right: 8px; }
 .kcat__name { font-family: var(--wide); font-size: clamp(20px, 2.4vw, 28px); line-height: 1.2; letter-spacing: -.01em; }
-.kcat__count { font-family: var(--wide); font-size: clamp(20px, 2.4vw, 28px); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.kcat__count { font-size: clamp(20px, 2.4vw, 28px); color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .kcat__count i { font-style: normal; font-family: var(--light); font-size: 14px; color: var(--fg-3); margin-left: 4px; }
 .kcat__sign { font-family: var(--wide); font-size: 20px; line-height: 1; color: var(--fg-3); text-align: center; transition: transform 320ms var(--ease), color 150ms var(--ease); }
 .kcat__head:hover .kcat__sign { color: var(--fg); }
@@ -331,7 +289,7 @@ dd { margin: 4px 0 0; font-size: 14px; }
 .reveal.in { opacity: 1; transform: none; }
 .ifacts { margin: 48px auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(640px, 100%); border-top: 1px solid var(--rule); }
 .ifacts div { padding: 20px 8px; border-bottom: 1px solid var(--rule); }
-.ifacts b { display: block; font-family: var(--wide); font-weight: 400; font-size: clamp(28px, 4vw, 40px); }
+.ifacts b { display: block; font-weight: var(--atl-w-read); font-size: clamp(28px, 4vw, 40px); }
 .ifacts span { font-family: var(--light); font-size: 12px; color: var(--fg-3); }
 .idemo { margin: 48px auto 0; width: min(560px, 100%); border: 1px solid var(--rule); border-radius: var(--radius); padding: 24px; text-align: left; }
 .idemo .label { margin-bottom: 8px; font-size: 11px; }
@@ -349,3 +307,15 @@ dd { margin: 4px 0 0; font-size: 14px; }
   .icue i { animation: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* The header carries the screen's name; on a phone the kit drops it from the bar, so the page shows its own. */
+@media (max-width: 600px) {
+  .kin h1.atl-visually-hidden {
+    position: static; width: auto; height: auto; margin: 0; padding: 24px 0 0; overflow: visible; clip: auto; clip-path: none; white-space: normal;
+    font-family: var(--atl-wide); font-stretch: 125%; font-weight: 400; font-size: 22px; line-height: 1.2;
+  }
+}
+
+/* Last, so it wins over `font: inherit` above. Buttons and fields take the kit's Buch; what reads larger than 13.5px goes
+   back to Leicht. */
+.chat-row__t, .try, .kcat__count, .box textarea, .ksearch input, .ilist li, .pts li, dd { font-weight: var(--atl-w-read); }
