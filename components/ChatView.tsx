@@ -5,15 +5,18 @@ import { useRouter } from "next/navigation";
 import { Button, useToast } from "@fidelity-imagina/ui";
 import { AvaMark } from "@/components/AvaMark";
 import { ItemDetail } from "@/components/ItemDetail";
-import { AssetDetail } from "@/components/AssetDetail";
-import { ITEMS, find, fmt, overdue, type Item } from "@/lib/knowledge";
-import { assetAnswer, isAsset, ownedBy, type CatalogAsset } from "@/lib/catalog";
+import { SourceDetail } from "@/components/SourceDetail";
+import { ITEMS, fmt, overdue, type Item } from "@/lib/knowledge";
+import { KIND_LABEL, ownedBy, type Answer, type Source as Found } from "@/lib/answer";
 import { introSeen } from "@/lib/introSeen";
 
-// `assets` are what the Knowledge Studios catalog said, kept with the chat so it reads the same when reopened.
-type Msg = { role: "user"; text: string } | { role: "ai"; hits: string[]; assets?: CatalogAsset[] };
-/** A cited source: an approved knowledge item, or an asset from the catalog. */
-type Source = Item | CatalogAsset;
+// An answer is kept with its chat, so it reads the same when reopened. `hits` are chats from before 22 Dec 2026, answered
+// from the sample items: still readable, no longer made.
+type AiMsg = { role: "ai"; hits?: string[]; answer?: Answer; error?: string };
+type Msg = { role: "user"; text: string } | AiMsg;
+/** A cited source: something found in Knowledge Studios, or a sample item in an older chat. */
+type Source = Item | Found;
+const isFound = (s: Source): s is Found => "kind" in s;
 interface Chat { id: string; title: string; updated: number; messages: Msg[] }
 
 // History stays in the browser; if storage is blocked it lives in memory for the visit.
@@ -34,16 +37,25 @@ const when = (ts: number) => {
   return a.toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 };
 
-const byTitle = (titles: string[]) => titles.map((t) => ITEMS.find((x) => x.title === t)).filter((x): x is Item => !!x);
-const sourcesOf = (m: Extract<Msg, { role: "ai" }>): Source[] => [...byTitle(m.hits), ...(m.assets ?? [])];
+const sourcesOf = (m: AiMsg): Source[] => m.answer?.sources ?? (m.hits ?? []).flatMap((t) => ITEMS.find((x) => x.title === t) ?? []);
+/** What was said, each part with its sources by place in sourcesOf(m). */
+const statementsOf = (m: AiMsg): { text: string; sources: number[] }[] =>
+  m.answer?.statements ?? sourcesOf(m).map((s, i) => ({ text: isFound(s) ? s.text : s.summary, sources: [i] }));
 
-/** Ask Knowledge Studios' catalog, as this person. Nothing back (signed out, unreachable, slow) means no catalog sources. */
-async function askCatalog(q: string): Promise<CatalogAsset[]> {
+/** The chat so far as AVA needs it: questions she answered, and what she said. */
+const turnsOf = (messages: Msg[]) => messages.flatMap((m, i) => {
+  const reply = messages[i + 1];
+  if (m.role !== "user" || reply?.role !== "ai" || reply.error) return [];
+  return [{ question: m.text, answer: statementsOf(reply).map((s) => s.text).join(" ") || "I don't have that information." }];
+}).slice(-6);
+
+async function askAva(question: string, history: { question: string; answer: string }[]): Promise<AiMsg> {
   try {
-    const res = await fetch(`/api/catalog?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) });
-    return res.ok ? (((await res.json()) as { assets?: CatalogAsset[] }).assets ?? []) : [];
+    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }), signal: AbortSignal.timeout(110_000) });
+    const body = (await res.json()) as Answer & { error?: string };
+    return res.ok ? { role: "ai", answer: body } : { role: "ai", error: body.error ?? "Something went wrong while looking." };
   } catch {
-    return [];
+    return { role: "ai", error: "Something went wrong while looking." };
   }
 }
 
@@ -88,8 +100,8 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
   const ask = useCallback((raw: string) => {
     const q = raw.trim();
     if (!q || busy) return;
-    const hits = find(q).map((h) => h.title);
-    const messages: Msg[] = [...(cur?.messages ?? []), { role: "user", text: q }, { role: "ai", hits, assets: [] }];
+    // If the page closes before AVA answers, this is what the chat keeps.
+    const messages: Msg[] = [...(cur?.messages ?? []), { role: "user", text: q }, { role: "ai", error: "The page closed before I finished." }];
     const chat: Chat = cur
       ? { ...cur, messages, updated: Date.now() }
       : { id: "c" + Date.now(), title: q.length > 52 ? q.slice(0, 50) + "…" : q, updated: Date.now(), messages };
@@ -100,16 +112,13 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
     const idx = messages.length - 1;
     setLive({ idx, mode: "thinking" });
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // While "thinking", ask the catalog too; the answer starts once it has replied and the pause is over.
     const pause = new Promise((r) => setTimeout(r, reduce ? 0 : 900));
-    Promise.all([askCatalog(q), pause]).then(([assets]) => {
-      if (assets.length) {
-        setChats((all) => {
-          const next = all.map((c) => (c.id !== chat.id ? c : { ...c, messages: c.messages.map((m, i) => (i === idx && m.role === "ai" ? { ...m, assets } : m)) }));
-          store.set(next);
-          return next;
-        });
-      }
+    Promise.all([askAva(q, turnsOf(cur?.messages ?? [])), pause]).then(([reply]) => {
+      setChats((all) => {
+        const next = all.map((c) => (c.id !== chat.id ? c : { ...c, messages: c.messages.map((m, i) => (i === idx ? reply : m)) }));
+        store.set(next);
+        return next;
+      });
       setLive((l) => (l ? { ...l, mode: "streaming" } : l));
     });
   }, [busy, chats, cur, save]);
@@ -179,7 +188,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
           </div>
         </div>
         <div className="rail__foot">
-          <span className="meta">Sample knowledge for now, plus the live app catalog from Knowledge Studios</span>
+          <span className="meta">Answers come from Knowledge Studios</span>
         </div>
       </aside>
 
@@ -209,7 +218,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
               return (
                 <AiMessage
                   key={i}
-                  hits={sourcesOf(m)}
+                  msg={m}
                   base={bases[i] ?? 0}
                   mode={mode}
                   activeSource={panel}
@@ -239,8 +248,8 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
         </form>
 
         <aside className={`src-panel${panel !== null ? " on" : ""}`} aria-label="Source details" aria-hidden={panel === null} inert={panel === null}>
-          {panel !== null && sources[panel] && (isAsset(sources[panel])
-            ? <AssetDetail asset={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />
+          {panel !== null && sources[panel] && (isFound(sources[panel])
+            ? <SourceDetail source={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />
             : <ItemDetail item={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />)}
         </aside>
       </section>
@@ -248,8 +257,8 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
   );
 }
 
-function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
-  hits: Source[];
+function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
+  msg: AiMsg;
   base: number;
   mode: Mode;
   activeSource: number | null;
@@ -259,11 +268,15 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
 }) {
   const toast = useToast();
   const [logged, setLogged] = useState(false);
+  const hits = useMemo(() => sourcesOf(msg), [msg]);
   const parts = useMemo(() => {
     const out: ({ t: string } | { c: number })[] = [];
-    hits.forEach((h, k) => { (isAsset(h) ? assetAnswer(h) : h.summary).split(" ").forEach((t) => out.push({ t })); out.push({ c: base + k }); });
+    statementsOf(msg).forEach((s) => { s.text.split(" ").forEach((t) => out.push({ t })); s.sources.forEach((c) => out.push({ c: base + c })); });
     return out;
-  }, [hits, base]);
+  }, [msg, base]);
+  const missing = msg.answer?.missing;
+  const unreachable = msg.answer?.unreachable ?? [];
+  const unverified = hits.some((h) => isFound(h) && !h.verified);
 
   const animated = mode !== "static";
   const [shown, setShown] = useState(animated ? 0 : parts.length);
@@ -286,14 +299,15 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const sam = hits.some((h) => !isAsset(h) && h.sam);
+  const sam = hits.some((h) => !isFound(h) && h.sam);
 
   return (
     <div className={`msg msg--ai${animated ? " rise" : ""}`}>
       <span className="label"><AvaMark />AVA</span>
       <div className="body">
         {mode === "thinking" && <div className="checking"><span className="meta thinking">Checking what I know</span></div>}
-        {mode !== "thinking" && !hits.length && <p>I don&apos;t know that yet, and I won&apos;t guess.</p>}
+        {mode !== "thinking" && msg.error && <p>I couldn&apos;t look that up just now, so I can&apos;t say either way. Try again in a moment.</p>}
+        {mode !== "thinking" && !msg.error && !hits.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
         {mode !== "thinking" && hits.length > 0 && (
           <p>
             {parts.slice(0, shown).map((p, i) =>
@@ -308,7 +322,9 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
       </div>
       {mode !== "thinking" && (
         <div className={`after${after ? " on" : ""}`}>
-          {!hits.length ? (
+          {msg.error ? (
+            <div className="notes"><span className="meta">{msg.error}</span></div>
+          ) : !hits.length ? (
             <div className="notes">
               <button
                 className="link"
@@ -321,16 +337,20 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
             </div>
           ) : (
             <>
+              {missing && <p className="gap"><span className="flag">I don&apos;t have this part:</span> {missing.replace(/\.$/, "")}.</p>}
+              {unreachable.length > 0 && <p className="meta gap">I couldn&apos;t reach {unreachable.join(" or ")} just now, so there may be more to this.</p>}
+              {unverified && <p className="meta gap">Some of this hasn&apos;t been verified by its owners yet. The sources say which.</p>}
               <div className="sources">
                 <span className="label">Sources</span>
                 {hits.map((h, k) => (
-                  <button key={isAsset(h) ? h.id : h.title} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
+                  <button key={isFound(h) ? h.id : h.title} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
                     <span className="src__n">{base + k + 1}</span>
-                    {isAsset(h) ? (
+                    {isFound(h) ? (
                       <span>
-                        <span className="src__t">{h.name}</span>
+                        <span className="src__t">{h.title}</span>
                         <span className="meta src__m">
-                          Catalog &middot; {h.certification.verified ? "Verified" : <span className="flag">Unverified</span>} &middot; {ownedBy(h)}
+                          {KIND_LABEL[h.kind]} &middot; {h.verified ? h.status : <span className="flag">Not yet verified</span>}
+                          {h.kind === "catalog" && <> &middot; {ownedBy(h)}</>}
                         </span>
                       </span>
                     ) : (

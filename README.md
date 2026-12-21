@@ -10,10 +10,14 @@ Staff sign in once at the portal (shared SSO cookie). What a person can do comes
 - **Edit**: also manage what AVA knows.
 - **None**: no access. The proxy sends them back to the portal.
 
-## Sources
+## How AVA answers
 
-- **Knowledge items**: sample data in `lib/knowledge.ts` for now.
-- **The catalog** (live): every question is also put to Knowledge Studios' `GET /api/read/assets` by `app/api/catalog`, which forwards the person's own SSO cookie as a Bearer token, so Knowledge Studios answers for that person, never for AVA. A catalog source says who owns it, and anything its owners haven't verified is labelled Unverified (`lib/catalog.ts`, `components/AssetDetail.tsx`). `KNOWLEDGE_STUDIOS_URL` overrides the address (default the live app). If Knowledge Studios can't be reached, the answer simply has no catalog sources.
+`POST /api/ask` runs an agent (`lib/agent.ts`): it searches, searches again in other words if that falls short, and answers only from the passages it found. Every statement must name its source, and `lib/answer.ts` drops any that can't. With nothing left, AVA says she doesn't have that information. If she couldn't look at all, she says that instead.
+
+- **Where she looks** (`lib/search.ts`): Knowledge Studios' `/api/read/search` (catalog and approved documents) and Atlas Tasks' `/api/context/search` (the Brain's pages), both with the person's own SSO token.
+- **Switch**: questions and passages go to an AI model through Vercel AI Gateway, so nothing runs until `AI_KNOWLEDGE_ENABLED=1`. `AVA_MODEL` changes the model.
+- **The items in `lib/knowledge.ts`** are samples for the brain page and the introduction. AVA doesn't answer from them.
+- `npm test` checks the agent and the grounding rule with a stand-in model.
 
 ## Setup
 
