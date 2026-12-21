@@ -187,6 +187,7 @@ dt { font-weight: var(--atl-w-func); font-size: 11px; letter-spacing: .08em; tex
 dd { margin: 4px 0 0; font-size: 14px; }
 .ok { display: inline-flex; align-items: center; gap: 8px; }
 .mk { width: 8px; height: 8px; background: var(--fg); border: 1px solid var(--fg); flex: none; }
+.mk--flag { background: var(--flag); border-color: var(--flag); }
 .pts { margin-top: 24px; }
 .pts .label { display: block; margin-bottom: 8px; font-size: 11px; }
 .pts ul { margin: 0; padding: 0; }

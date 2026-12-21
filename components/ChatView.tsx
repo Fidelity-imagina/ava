@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { Button, useToast } from "@fidelity-imagina/ui";
 import { AvaMark } from "@/components/AvaMark";
 import { ItemDetail } from "@/components/ItemDetail";
+import { AssetDetail } from "@/components/AssetDetail";
 import { ITEMS, find, fmt, overdue, type Item } from "@/lib/knowledge";
+import { assetAnswer, isAsset, ownedBy, type CatalogAsset } from "@/lib/catalog";
 import { introSeen } from "@/lib/introSeen";
 
-type Msg = { role: "user"; text: string } | { role: "ai"; hits: string[] };
+// `assets` are what the Knowledge Studios catalog said, kept with the chat so it reads the same when reopened.
+type Msg = { role: "user"; text: string } | { role: "ai"; hits: string[]; assets?: CatalogAsset[] };
+/** A cited source: an approved knowledge item, or an asset from the catalog. */
+type Source = Item | CatalogAsset;
 interface Chat { id: string; title: string; updated: number; messages: Msg[] }
 
 // History stays in the browser; if storage is blocked it lives in memory for the visit.
@@ -30,6 +35,17 @@ const when = (ts: number) => {
 };
 
 const byTitle = (titles: string[]) => titles.map((t) => ITEMS.find((x) => x.title === t)).filter((x): x is Item => !!x);
+const sourcesOf = (m: Extract<Msg, { role: "ai" }>): Source[] => [...byTitle(m.hits), ...(m.assets ?? [])];
+
+/** Ask Knowledge Studios' catalog, as this person. Nothing back (signed out, unreachable, slow) means no catalog sources. */
+async function askCatalog(q: string): Promise<CatalogAsset[]> {
+  try {
+    const res = await fetch(`/api/catalog?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) });
+    return res.ok ? (((await res.json()) as { assets?: CatalogAsset[] }).assets ?? []) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** How an answer is shown: still checking, words arriving, or already settled (an opened chat). */
 type Mode = "thinking" | "streaming" | "static";
@@ -57,12 +73,12 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
 
   /* Sources are numbered across the whole chat, so a citation in a later answer never reuses a number. */
   const { sources, bases } = useMemo(() => {
-    const sources: Item[] = [];
+    const sources: Source[] = [];
     const bases: Record<number, number> = {};
     cur?.messages.forEach((m, i) => {
       if (m.role !== "ai") return;
       bases[i] = sources.length;
-      sources.push(...byTitle(m.hits));
+      sources.push(...sourcesOf(m));
     });
     return { sources, bases };
   }, [cur]);
@@ -73,7 +89,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
     const q = raw.trim();
     if (!q || busy) return;
     const hits = find(q).map((h) => h.title);
-    const messages: Msg[] = [...(cur?.messages ?? []), { role: "user", text: q }, { role: "ai", hits }];
+    const messages: Msg[] = [...(cur?.messages ?? []), { role: "user", text: q }, { role: "ai", hits, assets: [] }];
     const chat: Chat = cur
       ? { ...cur, messages, updated: Date.now() }
       : { id: "c" + Date.now(), title: q.length > 52 ? q.slice(0, 50) + "…" : q, updated: Date.now(), messages };
@@ -81,9 +97,21 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
     setCurId(chat.id);
     setPanel(null);
     setText("");
-    setLive({ idx: messages.length - 1, mode: "thinking" });
+    const idx = messages.length - 1;
+    setLive({ idx, mode: "thinking" });
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => setLive((l) => (l ? { ...l, mode: "streaming" } : l)), reduce ? 0 : 900);
+    // While "thinking", ask the catalog too; the answer starts once it has replied and the pause is over.
+    const pause = new Promise((r) => setTimeout(r, reduce ? 0 : 900));
+    Promise.all([askCatalog(q), pause]).then(([assets]) => {
+      if (assets.length) {
+        setChats((all) => {
+          const next = all.map((c) => (c.id !== chat.id ? c : { ...c, messages: c.messages.map((m, i) => (i === idx && m.role === "ai" ? { ...m, assets } : m)) }));
+          store.set(next);
+          return next;
+        });
+      }
+      setLive((l) => (l ? { ...l, mode: "streaming" } : l));
+    });
   }, [busy, chats, cur, save]);
 
   /* First load: history from the browser, the first-visit introduction, and a question handed over from the brain page. */
@@ -151,7 +179,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
           </div>
         </div>
         <div className="rail__foot">
-          <span className="meta">Sample knowledge for now &middot; not real answers yet</span>
+          <span className="meta">Sample knowledge for now, plus the live app catalog from Knowledge Studios</span>
         </div>
       </aside>
 
@@ -181,7 +209,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
               return (
                 <AiMessage
                   key={i}
-                  hits={byTitle(m.hits)}
+                  hits={sourcesOf(m)}
                   base={bases[i] ?? 0}
                   mode={mode}
                   activeSource={panel}
@@ -211,7 +239,9 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
         </form>
 
         <aside className={`src-panel${panel !== null ? " on" : ""}`} aria-label="Source details" aria-hidden={panel === null} inert={panel === null}>
-          {panel !== null && sources[panel] && <ItemDetail item={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />}
+          {panel !== null && sources[panel] && (isAsset(sources[panel])
+            ? <AssetDetail asset={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />
+            : <ItemDetail item={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />)}
         </aside>
       </section>
     </div>
@@ -219,7 +249,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
 }
 
 function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
-  hits: Item[];
+  hits: Source[];
   base: number;
   mode: Mode;
   activeSource: number | null;
@@ -231,7 +261,7 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
   const [logged, setLogged] = useState(false);
   const parts = useMemo(() => {
     const out: ({ t: string } | { c: number })[] = [];
-    hits.forEach((h, k) => { h.summary.split(" ").forEach((t) => out.push({ t })); out.push({ c: base + k }); });
+    hits.forEach((h, k) => { (isAsset(h) ? assetAnswer(h) : h.summary).split(" ").forEach((t) => out.push({ t })); out.push({ c: base + k }); });
     return out;
   }, [hits, base]);
 
@@ -256,7 +286,7 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const sam = hits.some((h) => h.sam);
+  const sam = hits.some((h) => !isAsset(h) && h.sam);
 
   return (
     <div className={`msg msg--ai${animated ? " rise" : ""}`}>
@@ -294,15 +324,24 @@ function AiMessage({ hits, base, mode, activeSource, onCite, onTick, onDone }: {
               <div className="sources">
                 <span className="label">Sources</span>
                 {hits.map((h, k) => (
-                  <button key={h.title} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
+                  <button key={isAsset(h) ? h.id : h.title} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
                     <span className="src__n">{base + k + 1}</span>
-                    <span>
-                      <span className="src__t">{h.title}</span>
-                      <span className="meta src__m">
-                        {h.cat} &middot; Review by {fmt(h.review)}
-                        {overdue(h) && <> <span className="flag">(overdue)</span></>}
+                    {isAsset(h) ? (
+                      <span>
+                        <span className="src__t">{h.name}</span>
+                        <span className="meta src__m">
+                          Catalog &middot; {h.certification.verified ? "Verified" : <span className="flag">Unverified</span>} &middot; {ownedBy(h)}
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span>
+                        <span className="src__t">{h.title}</span>
+                        <span className="meta src__m">
+                          {h.cat} &middot; Review by {fmt(h.review)}
+                          {overdue(h) && <> <span className="flag">(overdue)</span></>}
+                        </span>
+                      </span>
+                    )}
                     <span className="src__arrow" aria-hidden="true">&rarr;</span>
                   </button>
                 ))}
