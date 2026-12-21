@@ -4,19 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, useToast } from "@fidelity-imagina/ui";
 import { AvaMark } from "@/components/AvaMark";
-import { ItemDetail } from "@/components/ItemDetail";
 import { SourceDetail } from "@/components/SourceDetail";
-import { ITEMS, fmt, overdue, type Item } from "@/lib/knowledge";
-import { KIND_LABEL, ownedBy, type Answer, type Source as Found } from "@/lib/answer";
+import { KIND_LABEL, ownedBy, type Answer, type Source } from "@/lib/answer";
 import { introSeen } from "@/lib/introSeen";
 
-// An answer is kept with its chat, so it reads the same when reopened. `hits` are chats from before 22 Dec 2026, answered
-// from the sample items: still readable, no longer made.
-type AiMsg = { role: "ai"; hits?: string[]; answer?: Answer; error?: string };
+// An answer is kept with its chat, so it reads the same when reopened. A reply with neither an answer nor an error is from
+// before 22 Dec 2026, when AVA matched words against sample items; those are gone, and the chat says so.
+type AiMsg = { role: "ai"; answer?: Answer; error?: string };
 type Msg = { role: "user"; text: string } | AiMsg;
-/** A cited source: something found in Knowledge Studios, or a sample item in an older chat. */
-type Source = Item | Found;
-const isFound = (s: Source): s is Found => "kind" in s;
 interface Chat { id: string; title: string; updated: number; messages: Msg[] }
 
 // History stays in the browser; if storage is blocked it lives in memory for the visit.
@@ -37,16 +32,13 @@ const when = (ts: number) => {
   return a.toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 };
 
-const sourcesOf = (m: AiMsg): Source[] => m.answer?.sources ?? (m.hits ?? []).flatMap((t) => ITEMS.find((x) => x.title === t) ?? []);
-/** What was said, each part with its sources by place in sourcesOf(m). */
-const statementsOf = (m: AiMsg): { text: string; sources: number[] }[] =>
-  m.answer?.statements ?? sourcesOf(m).map((s, i) => ({ text: isFound(s) ? s.text : s.summary, sources: [i] }));
+const sourcesOf = (m: AiMsg): Source[] => m.answer?.sources ?? [];
 
 /** The chat so far as AVA needs it: questions she answered, and what she said. */
 const turnsOf = (messages: Msg[]) => messages.flatMap((m, i) => {
   const reply = messages[i + 1];
-  if (m.role !== "user" || reply?.role !== "ai" || reply.error) return [];
-  return [{ question: m.text, answer: statementsOf(reply).map((s) => s.text).join(" ") || "I don't have that information." }];
+  if (m.role !== "user" || reply?.role !== "ai" || !reply.answer) return [];
+  return [{ question: m.text, answer: reply.answer.statements.map((s) => s.text).join(" ") || "I don't have that information." }];
 }).slice(-6);
 
 async function askAva(question: string, history: { question: string; answer: string }[]): Promise<AiMsg> {
@@ -123,7 +115,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
     });
   }, [busy, chats, cur, save]);
 
-  /* First load: history from the browser, the first-visit introduction, and a question handed over from the brain page. */
+  /* First load: history from the browser, the first-visit introduction, and a question handed over in the address (?ask=). */
   useEffect(() => {
     if (!initialQuestion && !introSeen.get()) { router.replace("/intro"); return; }
     let stale = false;
@@ -201,7 +193,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
                 <h1 className="hero-title rise" style={{ "--i": 1, maxWidth: "none" } as React.CSSProperties}>Hi, {firstName}.</h1>
                 <p className="lede rise" style={{ "--i": 2 } as React.CSSProperties}>What would you like to know? Ask me anything about how imagina thinks, works and builds.</p>
                 <div className="notes rise" style={{ "--i": 3, marginTop: 24 } as React.CSSProperties}>
-                  <button className="link" onClick={() => router.push("/brain")}>See what&apos;s in my brain</button>
+                  <a className="link" href="/brain" target="_blank" rel="noreferrer">See what I know, in Knowledge Studios</a>
                 </div>
               </>
             )}
@@ -248,9 +240,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
         </form>
 
         <aside className={`src-panel${panel !== null ? " on" : ""}`} aria-label="Source details" aria-hidden={panel === null} inert={panel === null}>
-          {panel !== null && sources[panel] && (isFound(sources[panel])
-            ? <SourceDetail source={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />
-            : <ItemDetail item={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />)}
+          {panel !== null && sources[panel] && <SourceDetail source={sources[panel]} label={`Source ${panel + 1}`} onClose={() => setPanel(null)} />}
         </aside>
       </section>
     </div>
@@ -271,12 +261,12 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
   const hits = useMemo(() => sourcesOf(msg), [msg]);
   const parts = useMemo(() => {
     const out: ({ t: string } | { c: number })[] = [];
-    statementsOf(msg).forEach((s) => { s.text.split(" ").forEach((t) => out.push({ t })); s.sources.forEach((c) => out.push({ c: base + c })); });
+    msg.answer?.statements.forEach((s) => { s.text.split(" ").forEach((t) => out.push({ t })); s.sources.forEach((c) => out.push({ c: base + c })); });
     return out;
   }, [msg, base]);
   const missing = msg.answer?.missing;
   const unreachable = msg.answer?.unreachable ?? [];
-  const unverified = hits.some((h) => isFound(h) && !h.verified);
+  const unverified = hits.some((h) => !h.verified);
 
   const animated = mode !== "static";
   const [shown, setShown] = useState(animated ? 0 : parts.length);
@@ -299,15 +289,14 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const sam = hits.some((h) => !isFound(h) && h.sam);
-
   return (
     <div className={`msg msg--ai${animated ? " rise" : ""}`}>
       <span className="label"><AvaMark />AVA</span>
       <div className="body">
         {mode === "thinking" && <div className="checking"><span className="meta thinking">Checking what I know</span></div>}
         {mode !== "thinking" && msg.error && <p>I couldn&apos;t look that up just now, so I can&apos;t say either way. Try again in a moment.</p>}
-        {mode !== "thinking" && !msg.error && !hits.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
+        {mode !== "thinking" && !msg.error && !msg.answer && <p>I answered this from sample text I no longer use. Ask me again and I&apos;ll look in Knowledge Studios.</p>}
+        {mode !== "thinking" && msg.answer && !hits.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
         {mode !== "thinking" && hits.length > 0 && (
           <p>
             {parts.slice(0, shown).map((p, i) =>
@@ -322,8 +311,8 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
       </div>
       {mode !== "thinking" && (
         <div className={`after${after ? " on" : ""}`}>
-          {msg.error ? (
-            <div className="notes"><span className="meta">{msg.error}</span></div>
+          {!msg.answer ? (
+            msg.error && <div className="notes"><span className="meta">{msg.error}</span></div>
           ) : !hits.length ? (
             <div className="notes">
               <button
@@ -343,32 +332,21 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
               <div className="sources">
                 <span className="label">Sources</span>
                 {hits.map((h, k) => (
-                  <button key={isFound(h) ? h.id : h.title} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
+                  <button key={h.id} className={`src${activeSource === base + k ? " on" : ""}`} onClick={() => onCite(base + k)}>
                     <span className="src__n">{base + k + 1}</span>
-                    {isFound(h) ? (
-                      <span>
-                        <span className="src__t">{h.title}</span>
-                        <span className="meta src__m">
-                          {KIND_LABEL[h.kind]} &middot; {h.verified ? h.status : <span className="flag">Not yet verified</span>}
-                          {h.kind === "catalog" && <> &middot; {ownedBy(h)}</>}
-                        </span>
+                    <span>
+                      <span className="src__t">{h.title}</span>
+                      <span className="meta src__m">
+                        {KIND_LABEL[h.kind]} &middot; {h.verified ? h.status : <span className="flag">Not yet verified</span>}
+                        {h.kind === "catalog" && <> &middot; {ownedBy(h)}</>}
                       </span>
-                    ) : (
-                      <span>
-                        <span className="src__t">{h.title}</span>
-                        <span className="meta src__m">
-                          {h.cat} &middot; Review by {fmt(h.review)}
-                          {overdue(h) && <> <span className="flag">(overdue)</span></>}
-                        </span>
-                      </span>
-                    )}
+                    </span>
                     <span className="src__arrow" aria-hidden="true">&rarr;</span>
                   </button>
                 ))}
               </div>
               <div className="notes">
                 <button className="link" onClick={() => toast({ kind: "success", label: "Flagged", message: "Sent to the people who look after what I know.", meta: "It's in their queue." })}>Flag a gap or inaccuracy</button>
-                {sam && <span className="meta">Draws on Sam&apos;s thinking. Voice or attribution use needs his approval.</span>}
               </div>
             </>
           )}

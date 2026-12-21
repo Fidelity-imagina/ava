@@ -2,7 +2,7 @@ import type { Source } from "@/lib/answer";
 
 // Where AVA looks. Both are asked as the person, with their own SSO token, so she never sees more than those apps would
 // tell them. Knowledge Studios holds the catalog and approved documents; Atlas Tasks holds the Brain's pages.
-const KNOWLEDGE_STUDIOS_URL = process.env.KNOWLEDGE_STUDIOS_URL ?? "https://knowledge-studios.imagina.au";
+export const KNOWLEDGE_STUDIOS_URL = process.env.KNOWLEDGE_STUDIOS_URL ?? "https://knowledge-studios.imagina.au";
 const TASKS_URL = process.env.TASKS_URL ?? "https://tasks.imagina.au";
 
 export interface Found { sources: Source[]; unreachable: string[] }
