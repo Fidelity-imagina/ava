@@ -59,7 +59,7 @@ export function ground(draft: Draft | null, found: Map<string, Source>, unreacha
   return { statements, sources, missing, unreachable };
 }
 
-export const KIND_LABEL: Record<Source["kind"], string> = { catalog: "Catalog", document: "Document", brain: "How Atlas is built" };
+export const KIND_LABEL: Record<Source["kind"], string> = { catalog: "Brain", document: "Document", brain: "Brain, how it's built" };
 
 /** "Owned by A and B", or that nobody does yet. Only the catalog has owners. */
 export function ownedBy(s: Source): string {
