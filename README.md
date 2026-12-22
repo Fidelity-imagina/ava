@@ -16,6 +16,7 @@ Staff sign in once at the portal (shared SSO cookie). What a person can do comes
 
 - **Where she looks** (`lib/search.ts`): Knowledge Studios' `/api/read/search` (catalog and approved documents) and Atlas Tasks' `/api/context/search` (the Brain's pages), both with the person's own SSO token.
 - **Switch**: questions and passages go to an AI model through Vercel AI Gateway, so nothing runs until `AI_KNOWLEDGE_ENABLED=1`. `AVA_MODEL` changes the model.
+- **Small talk** gets a short friendly reply with no sources. `ground()` only lets it through when she neither searched nor drafted a statement, so it can't replace an answer.
 - **No built-in answers**: AVA holds no knowledge of her own. `/brain` opens Knowledge Studios' catalog.
 - `npm test` checks the agent and the grounding rule with a stand-in model.
 

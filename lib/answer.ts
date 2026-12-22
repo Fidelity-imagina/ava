@@ -20,6 +20,8 @@ export interface Source {
 export interface Statement { text: string; sources: number[] }
 
 export interface Answer {
+  /** A friendly reply to small talk, when that's all it was. Holds no information, so it has no sources. */
+  chat?: string;
   /** Empty when AVA doesn't have the information. */
   statements: Statement[];
   sources: Source[];
@@ -29,13 +31,20 @@ export interface Answer {
   unreachable: string[];
 }
 
-export interface Draft { statements: { text: string; sources: string[] }[]; missing: string | null }
+export interface Draft { chat?: string | null; statements: { text: string; sources: string[] }[]; missing: string | null }
+
+/** Small talk is short. Anything longer is trying to say something. */
+const CHAT_MAX = 400;
 
 /**
  * Turns the model's draft into an answer, keeping only what is backed by a passage found while answering this question.
  * A statement with no real source is dropped, however sure it sounds; if none is left, AVA doesn't have the information.
+ * Small talk needs no source, so it only gets through on its own: if she searched, or drafted any statement, someone was
+ * asking for something and an unsourced reply isn't an answer to it.
  */
-export function ground(draft: Draft | null, found: Map<string, Source>, unreachable: string[]): Answer {
+export function ground(draft: Draft | null, found: Map<string, Source>, unreachable: string[], searched = true): Answer {
+  const chat = draft?.chat?.trim();
+  if (chat && chat.length <= CHAT_MAX && !searched && !draft!.statements.length && !draft!.missing) return { chat, statements: [], sources: [], missing: null, unreachable: [] };
   const sources: Source[] = [];
   const statements: Statement[] = [];
   let dropped = false;

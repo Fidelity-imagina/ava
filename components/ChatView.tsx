@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, useToast } from "@fidelity-imagina/ui";
 import { AvaMark } from "@/components/AvaMark";
@@ -38,7 +38,7 @@ const sourcesOf = (m: AiMsg): Source[] => m.answer?.sources ?? [];
 const turnsOf = (messages: Msg[]) => messages.flatMap((m, i) => {
   const reply = messages[i + 1];
   if (m.role !== "user" || reply?.role !== "ai" || !reply.answer) return [];
-  return [{ question: m.text, answer: reply.answer.statements.map((s) => s.text).join(" ") || "I don't have that information." }];
+  return [{ question: m.text, answer: reply.answer.chat || reply.answer.statements.map((s) => s.text).join(" ") || "I don't have that information." }];
 }).slice(-6);
 
 async function askAva(question: string, history: { question: string; answer: string }[]): Promise<AiMsg> {
@@ -261,9 +261,11 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
   const hits = useMemo(() => sourcesOf(msg), [msg]);
   const parts = useMemo(() => {
     const out: ({ t: string } | { c: number })[] = [];
+    msg.answer?.chat?.split(/\s+/).forEach((t) => out.push({ t }));
     msg.answer?.statements.forEach((s) => { s.text.split(" ").forEach((t) => out.push({ t })); s.sources.forEach((c) => out.push({ c: base + c })); });
     return out;
   }, [msg, base]);
+  const chat = !!msg.answer?.chat;
   const missing = msg.answer?.missing;
   const unreachable = msg.answer?.unreachable ?? [];
   const unverified = hits.some((h) => !h.verified);
@@ -271,12 +273,12 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
   const animated = mode !== "static";
   const [shown, setShown] = useState(animated ? 0 : parts.length);
   const [landed, setLanded] = useState(!animated);
-  const after = landed || (mode === "streaming" && !hits.length);
+  const after = landed || (mode === "streaming" && !parts.length);
 
   /* Words arrive one by one while "streaming"; the sources and notes settle in once the last one lands. */
   useEffect(() => {
     if (mode !== "streaming") return;
-    if (!hits.length) { onDone(); return; }
+    if (!parts.length) { onDone(); return; }
     let i = 0;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setInterval(() => {
@@ -296,12 +298,12 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
         {mode === "thinking" && <div className="checking"><span className="meta thinking">Checking what I know</span></div>}
         {mode !== "thinking" && msg.error && <p>I couldn&apos;t look that up just now, so I can&apos;t say either way. Try again in a moment.</p>}
         {mode !== "thinking" && !msg.error && !msg.answer && <p>I answered this from sample text I no longer use. Ask me again and I&apos;ll look in Knowledge Studios.</p>}
-        {mode !== "thinking" && msg.answer && !hits.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
-        {mode !== "thinking" && hits.length > 0 && (
+        {mode !== "thinking" && msg.answer && !parts.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
+        {mode !== "thinking" && parts.length > 0 && (
           <p>
             {parts.slice(0, shown).map((p, i) =>
               "c" in p ? (
-                <button key={i} className={`cite${animated ? " w" : ""}${activeSource === p.c ? " on" : ""}`} onClick={() => onCite(p.c)} aria-label={`Source ${p.c + 1}`}>{p.c + 1}</button>
+                <Fragment key={i}><button className={`cite${animated ? " w" : ""}${activeSource === p.c ? " on" : ""}`} onClick={() => onCite(p.c)} aria-label={`Source ${p.c + 1}`}>{p.c + 1}</button>{" "}</Fragment>
               ) : (
                 <span key={i} className={animated ? "w" : undefined}>{p.t} </span>
               ),
@@ -313,7 +315,7 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
         <div className={`after${after ? " on" : ""}`}>
           {!msg.answer ? (
             msg.error && <div className="notes"><span className="meta">{msg.error}</span></div>
-          ) : !hits.length ? (
+          ) : chat ? null : !hits.length ? (
             <div className="notes">
               <button
                 className="link"

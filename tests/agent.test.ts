@@ -17,7 +17,7 @@ function scripted(steps: Step[]) {
       const s = steps[Math.min(i++, steps.length - 1)];
       return "search" in s
         ? { content: [{ type: "tool-call" as const, toolCallId: `c${i}`, toolName: "search", input: JSON.stringify({ query: s.search }) }], finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [] }
-        : { content: [{ type: "text" as const, text: JSON.stringify(s.draft) }], finishReason: { unified: "stop" as const, raw: undefined }, usage, warnings: [] };
+        : { content: [{ type: "text" as const, text: JSON.stringify({ chat: null, ...(s.draft as object) }) }], finishReason: { unified: "stop" as const, raw: undefined }, usage, warnings: [] };
     },
   });
   return model;
@@ -60,4 +60,16 @@ test("on the last step she has to answer, not search", async () => {
 test("part of an answer dropped is said to be missing", () => {
   const a = ground({ statements: [{ text: "Known.", sources: ["a"] }, { text: "Unknown.", sources: ["x"] }], missing: null }, new Map([["a", src("a", "A")]]), []);
   assert.equal(a.statements.length, 1); assert.ok(a.missing);
+});
+
+test("small talk gets a friendly reply, with no sources", async () => {
+  const a = await ask(scripted([{ draft: { chat: "Good, thanks!", statements: [], missing: null } }]), searchOf({}));
+  assert.equal(a.chat, "Good, thanks!"); assert.equal(a.sources.length, 0);
+});
+
+test("a chatty reply can't stand in for an answer she looked for", async () => {
+  const looked = await ask(scripted([{ search: "one" }, { draft: { chat: "It's definitely Alex.", statements: [], missing: null } }]), searchOf({}));
+  const drafted = ground({ chat: "It's Alex.", statements: [{ text: "Alex.", sources: [] }], missing: null }, new Map(), [], false);
+  const long = ground({ chat: "Alex. ".repeat(100), statements: [], missing: null }, new Map(), [], false);
+  for (const a of [looked, drafted, long]) assert.equal(a.chat, undefined);
 });
