@@ -298,7 +298,7 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
         {mode === "thinking" && <div className="checking"><span className="meta thinking">Checking what I know</span></div>}
         {mode !== "thinking" && msg.error && <p>I couldn&apos;t look that up just now, so I can&apos;t say either way. Try again in a moment.</p>}
         {mode !== "thinking" && !msg.error && !msg.answer && <p>I answered this from sample text I no longer use. Ask me again and I&apos;ll look in Knowledge Studios.</p>}
-        {mode !== "thinking" && msg.answer && !parts.length && <p>I don&apos;t have that information, and I won&apos;t guess.</p>}
+        {mode !== "thinking" && msg.answer && !parts.length && <p>I&apos;m sorry, I can&apos;t help with that one. It isn&apos;t in the knowledge I have, and I&apos;d rather tell you that than point you the wrong way.</p>}
         {mode !== "thinking" && parts.length > 0 && (
           <p>
             {parts.slice(0, shown).map((p, i) =>
@@ -328,7 +328,7 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
             </div>
           ) : (
             <>
-              {missing && <p className="gap"><span className="flag">I don&apos;t have this part:</span> {missing.replace(/\.$/, "")}.</p>}
+              {missing && <p className="gap"><span className="flag">I couldn&apos;t find this part, sorry:</span> {missing.replace(/\.$/, "")}.</p>}
               {unreachable.length > 0 && <p className="meta gap">I couldn&apos;t reach {unreachable.join(" or ")} just now, so there may be more to this.</p>}
               {unverified && <p className="meta gap">Some of this hasn&apos;t been verified by its owners yet. The sources say which.</p>}
               <div className="sources">
