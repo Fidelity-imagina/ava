@@ -24,7 +24,7 @@ export function SourceDetail({ source, label, onClose }: { source: Source; label
         <div><dt>From</dt><dd>{KIND_LABEL[source.kind]}</dd></div>
       </dl>
       {!source.verified && <p className="meta">Treat this as a lead, not a fact, until someone who owns it has checked it.</p>}
-      <p><a className="link" href={source.url} target="_blank" rel="noreferrer">Open it in Knowledge Studios</a></p>
+      {source.url && <p><a className="link" href={source.url} target="_blank" rel="noreferrer">Open it in Knowledge Studios</a></p>}
     </>
   );
 }

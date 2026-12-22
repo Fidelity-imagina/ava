@@ -12,6 +12,7 @@ export interface Source {
   status: string;
   /** Owners' names, comma separated; empty if nobody owns it. */
   owners: string;
+  /** Where to read the rest; empty if there is nowhere everyone can open. */
   url: string;
 }
 

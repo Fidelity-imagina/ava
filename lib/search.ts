@@ -15,6 +15,7 @@ async function passagesFrom<T>(url: string, token: string, q: string, limit: num
     body: JSON.stringify({ q, limit }),
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12_000),
   });
+  if (res.status === 403) return []; // Not theirs to see (the Brain is App leads only), which isn't a failure.
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
   const { passages } = (await res.json()) as { passages?: T[] };
   if (!Array.isArray(passages)) throw new Error(`${new URL(url).host} answered without passages`);
