@@ -18,5 +18,5 @@ export default DEV_BYPASS ? () => NextResponse.next() : portalMiddleware;
 
 export const config = {
   // Public static assets (images, fonts) must be excluded so pages can load them.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts|[^/]+\\.(?:png|jpg|jpeg|gif|webp|svg|ico)$).*)"],
 };
