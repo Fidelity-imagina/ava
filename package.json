@@ -10,7 +10,7 @@
     "test": "node --experimental-test-module-mocks --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "@fidelity-imagina/auth": "^0.22.0",
+    "@fidelity-imagina/auth": "^0.23.0",
     "@fidelity-imagina/ui": "^0.31.0",
     "@neondatabase/serverless": "^1.1.0",
     "ai": "^7.1.17",
