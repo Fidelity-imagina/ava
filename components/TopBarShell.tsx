@@ -11,14 +11,14 @@ export interface TopBarViewer {
 }
 
 // Each screen's name, shown in the bar (ATLAS 3.8: the header carries the screen's name).
-const SCREENS: Record<string, string> = { "/": "AVA", "/intro": "Meet AVA" };
+const SCREENS: Record<string, string> = { "/intro": "Meet AVA" };
 
 // The kit header, which is the page's header: ATLAS and the screen's name on the left; View only, the app dock and the
 // profile, then imagina's signature, on the right.
-export function TopBarShell({ viewer, signOutUrl }: { viewer: TopBarViewer | null; signOutUrl: string }) {
+export function TopBarShell({ appName, viewer, signOutUrl }: { appName: string; viewer: TopBarViewer | null; signOutUrl: string }) {
   const router = useRouter();
   const path = usePathname();
-  const screen = useScreenName(SCREENS[path] ?? "AVA");
+  const screen = useScreenName(SCREENS[path] ?? appName);
   return (
     <AppHeader
       name={screen}

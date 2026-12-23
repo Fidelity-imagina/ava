@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import "@fidelity-imagina/ui/styles.css";
 import "./globals.css";
 import { ToastProvider } from "@fidelity-imagina/ui";
+import { appName } from "@/lib/appName";
 
-export const metadata: Metadata = {
-  title: { default: "AVA", template: "%s · AVA" },
-  description: "imagina's AI colleague. She knows how imagina works, and she'll tell you when she doesn't.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const name = await appName();
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    description: "imagina's AI colleague. She knows how imagina works, and she'll tell you when she doesn't.",
+  };
+}
 
 export default function RootLayout({
   children,
