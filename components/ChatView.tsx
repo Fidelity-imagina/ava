@@ -51,6 +51,22 @@ async function askAva(question: string, history: { question: string; answer: str
   }
 }
 
+/** Passes on what someone says AVA is missing or has wrong. The error to show, or null when it's saved. */
+async function sendGap(gap: { kind: "missing" | "wrong"; question: string; answer: string; sources: string[] }): Promise<string | null> {
+  try {
+    const res = await fetch("/api/gaps", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(gap), signal: AbortSignal.timeout(20_000) });
+    return res.ok ? null : ((await res.json()) as { error?: string }).error ?? "That didn't go through. Try again.";
+  } catch {
+    return "That didn't go through. Try again.";
+  }
+}
+
+/** The question an answer belongs to: the last thing they said before it. */
+const questionFor = (messages: Msg[], i: number) => {
+  for (let k = i - 1; k >= 0; k--) { const m = messages[k]; if (m.role === "user") return m.text; }
+  return "";
+};
+
 /** How an answer is shown: still checking, words arriving, or already settled (an opened chat). */
 type Mode = "thinking" | "streaming" | "static";
 
@@ -211,6 +227,7 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
                 <AiMessage
                   key={i}
                   msg={m}
+                  question={questionFor(cur.messages, i)}
                   base={bases[i] ?? 0}
                   mode={mode}
                   activeSource={panel}
@@ -247,8 +264,10 @@ export function ChatView({ firstName, initialQuestion }: { firstName: string; in
   );
 }
 
-function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
+function AiMessage({ msg, question, base, mode, activeSource, onCite, onTick, onDone }: {
   msg: AiMsg;
+  /** What was asked, sent along when they report a gap. */
+  question: string;
   base: number;
   mode: Mode;
   activeSource: number | null;
@@ -257,7 +276,7 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
   onDone: () => void;
 }) {
   const toast = useToast();
-  const [logged, setLogged] = useState(false);
+  const [logged, setLogged] = useState<"no" | "sending" | "yes">("no");
   const hits = useMemo(() => sourcesOf(msg), [msg]);
   const parts = useMemo(() => {
     const out: ({ t: string } | { c: number })[] = [];
@@ -269,6 +288,14 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
   const missing = msg.answer?.missing;
   const unreachable = msg.answer?.unreachable ?? [];
   const unverified = hits.some((h) => !h.verified);
+
+  async function report(kind: "missing" | "wrong") {
+    setLogged("sending");
+    const error = await sendGap({ kind, question, answer: msg.answer?.statements.map((s) => s.text).join(" ") ?? "", sources: hits.map((h) => h.title) });
+    setLogged(error ? "no" : "yes");
+    if (error) toast({ kind: "error", label: "Not sent", message: error });
+    else toast({ kind: "success", label: kind === "missing" ? "Gap logged" : "Flagged", message: "It's with the people who look after what I know." });
+  }
 
   const animated = mode !== "static";
   const [shown, setShown] = useState(animated ? 0 : parts.length);
@@ -319,10 +346,10 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
             <div className="notes">
               <button
                 className="link"
-                disabled={logged}
-                onClick={() => { setLogged(true); toast({ kind: "success", label: "Gap logged", message: "The team can see what I was missing.", meta: "It joins their review queue." }); }}
+                disabled={logged !== "no"}
+                onClick={() => void report("missing")}
               >
-                {logged ? "Logged" : "Log this as a gap"}
+                {logged === "yes" ? "Logged" : logged === "sending" ? "Sending…" : "Log this as a gap"}
               </button>
               <span className="meta">The team will see it.</span>
             </div>
@@ -348,7 +375,7 @@ function AiMessage({ msg, base, mode, activeSource, onCite, onTick, onDone }: {
                 ))}
               </div>
               <div className="notes">
-                <button className="link" onClick={() => toast({ kind: "success", label: "Flagged", message: "Sent to the people who look after what I know.", meta: "It's in their queue." })}>Flag a gap or inaccuracy</button>
+                <button className="link" disabled={logged !== "no"} onClick={() => void report("wrong")}>{logged === "yes" ? "Flagged" : logged === "sending" ? "Sending…" : "Flag a gap or inaccuracy"}</button>
               </div>
             </>
           )}
